@@ -141,27 +141,14 @@ fn run() -> windows::core::Result<()> {
         let class = WNDCLASSW { hInstance: instance, lpszClassName: w!("SnipPin.MessageWindow"), lpfnWndProc: Some(window_proc), ..Default::default() };
         if RegisterClassW(&class) == 0 { let _ = CloseHandle(mutex); return Err(windows::core::Error::from_thread()); }
         let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), class.lpszClassName, w!("SnipPin"), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, Some(instance), None)?;
-        // Monochrome 16×16 icon: a white outlined capture frame on transparent pixels.
-        let mut and_mask = [0xffu8; 64];
-        let mut xor_mask = [0u8; 64];
-        for y in 2..14 {
-            for x in 2..14 {
-                if y == 2 || y == 13 || x == 2 || x == 13 {
-                    let index = y * 4 + x / 8;
-                    let bit = 0x80 >> (x % 8);
-                    and_mask[index] &= !bit;
-                    xor_mask[index] |= bit;
-                }
-            }
-        }
-        let icon = CreateIcon(Some(instance), 16, 16, 1, 1, and_mask.as_ptr(), xor_mask.as_ptr())?;
+        let icon = LoadIconW(Some(instance), PCWSTR(1 as *const u16))?;
         let mut data = tray_data(hwnd);
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = TRAY_MESSAGE;
         data.hIcon = icon;
         copy_wide(&mut data.szTip, "SnipPin");
         if !Shell_NotifyIconW(NIM_ADD, &data).as_bool() {
-            let _ = DestroyIcon(icon); let _ = DestroyWindow(hwnd); let _ = CloseHandle(mutex);
+            let _ = DestroyWindow(hwnd); let _ = CloseHandle(mutex);
             return Err(windows::core::Error::from_thread());
         }
         reload(hwnd);
@@ -172,7 +159,6 @@ fn run() -> windows::core::Result<()> {
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
         }
-        let _ = DestroyIcon(icon);
         let _ = CloseHandle(mutex);
         Ok(())
     }
