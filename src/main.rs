@@ -152,6 +152,17 @@ fn run() -> windows::core::Result<()> {
             return Err(windows::core::Error::from_thread());
         }
         reload(hwnd);
+        if HOTKEY.with(|key| key.borrow().is_some()) {
+            if let Ok((config, config_path)) = config::load() {
+                let configured = std::path::PathBuf::from(&config.save_dir);
+                let directory = if configured.is_absolute() {
+                    configured
+                } else {
+                    config_path.parent().unwrap().join(configured)
+                };
+                notify(hwnd, &format!("SnipPin 已打开\n截图快捷键：{}\n保存路径：{}", config.hotkey, directory.display()));
+            }
+        }
         let mut message = MSG::default();
         loop {
             let status = GetMessageW(&mut message, None, 0, 0).0;
